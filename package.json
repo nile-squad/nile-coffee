@@ -1,0 +1,22 @@
+{
+  "name": "nile-coffee",
+  "version": "0.0.1",
+  "type": "module",
+  "private": true,
+  "scripts": {
+    "dev": "bun --watch src/index.ts",
+    "gen": "bunx @nilejs/cli generate",
+    "typecheck": "tsc --noEmit",
+    "start": "bun src/index.ts"
+  },
+  "dependencies": {
+    "@nile-squad/nylonpay-ts": "^2.3.1",
+    "@nilejs/nile": "^1.1.0",
+    "pino": "^10.4.0",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "typescript": "^7.0.2"
+  }
+}

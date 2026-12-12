@@ -1,0 +1,609 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>Nile Coffee · Pay with Mobile Money</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>☕</text></svg>" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=DM+Sans:opsz,wght@9..40,400;9..40,500;9..40,600;9..40,700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --page: #e9e0d5;
+      --bg: #f8f4ef;
+      --card: #ffffff;
+      --tile: #efe6db;
+      --chip: #efe9e2;
+      --ink: #2a1f18;
+      --muted: #8c7f73;
+      --line: #ebe4dc;
+      --brown: #3b2a20;
+      --ok: #2f7a4f;
+      --bad: #b3401e;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    html, body { margin: 0; height: 100%; }
+    body {
+      font-family: "DM Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      color: var(--ink);
+      background: radial-gradient(circle at 30% 20%, #f3ece3, var(--page));
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    button { font: inherit; color: inherit; cursor: pointer; border: none; background: none; padding: 0; }
+    input { font: inherit; color: inherit; }
+
+    /* The app sits in a phone-sized frame on a laptop, and fills the screen on a phone. */
+    .app {
+      position: relative;
+      width: 100%;
+      max-width: 420px;
+      height: min(100vh, 880px);
+      background: var(--bg);
+      overflow: hidden;
+    }
+    @media (min-width: 500px) {
+      .app { border-radius: 44px; box-shadow: 0 30px 80px rgba(70, 45, 25, 0.22), 0 0 0 10px #fff; }
+    }
+
+    .screen {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      opacity: 0;
+      pointer-events: none;
+      transform: translateX(24px);
+      transition: opacity 0.25s ease, transform 0.25s ease;
+    }
+    .screen.active { opacity: 1; pointer-events: auto; transform: none; }
+    .scroll { flex: 1; overflow-y: auto; padding: 0 24px 24px; scrollbar-width: none; }
+    .scroll::-webkit-scrollbar { display: none; }
+
+    .topbar { display: flex; align-items: center; justify-content: space-between; padding: 28px 24px 12px; min-height: 76px; }
+    .topbar h1 { font-size: 18px; font-weight: 600; margin: 0; }
+    .icon-btn { width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; font-size: 20px; }
+    .icon-btn:hover { background: var(--chip); }
+
+    .primary {
+      display: flex; align-items: center; justify-content: center; gap: 10px;
+      width: 100%; height: 56px; border-radius: 28px;
+      background: var(--brown); color: #fff; font-weight: 600; font-size: 16px;
+      transition: transform 0.1s, opacity 0.2s;
+    }
+    .primary:active { transform: scale(0.98); }
+    .primary:disabled { opacity: 0.45; cursor: not-allowed; }
+    .footer { padding: 12px 24px 28px; }
+
+    /* Welcome */
+    #welcome { background: linear-gradient(170deg, #efe5d9 0%, #e7d8c6 55%, #dcc8b1 100%); }
+    #welcome .content { flex: 1; padding: 64px 32px 0; display: flex; flex-direction: column; }
+    .eyebrow { font-size: 12px; letter-spacing: 0.22em; text-transform: uppercase; color: #5b4636; line-height: 1.7; }
+    #welcome h2 { font-size: 38px; line-height: 1.12; font-weight: 600; margin: 22px 0 14px; letter-spacing: -0.01em; }
+    #welcome p { color: #6e5c4e; margin: 0; line-height: 1.5; max-width: 260px; }
+    .hero { flex: 1; min-height: 0; margin: 26px 0 8px; border-radius: 28px; overflow: hidden; box-shadow: 0 20px 40px rgba(60, 35, 15, 0.25); }
+    .hero img { width: 100%; height: 100%; object-fit: cover; display: block; animation: zoom 12s ease-in-out infinite alternate; }
+    @keyframes zoom { to { transform: scale(1.06); } }
+    @keyframes float { 50% { transform: translateY(-8px); } }
+    .dots { display: flex; justify-content: center; gap: 8px; margin-top: 18px; }
+    .dots span { width: 6px; height: 6px; border-radius: 50%; background: rgba(59, 42, 32, 0.25); }
+    .dots span:first-child { background: var(--brown); }
+
+    /* Menu */
+    .greet { color: var(--muted); font-size: 14px; margin: 0 0 4px; }
+    .title { font-size: 26px; line-height: 1.2; font-weight: 600; margin: 0; }
+    .avatar { width: 44px; height: 44px; border-radius: 50%; background: var(--chip); display: grid; place-items: center; font-size: 18px; }
+    .chips { display: flex; gap: 8px; overflow-x: auto; padding: 6px 24px 16px; scrollbar-width: none; }
+    .chips::-webkit-scrollbar { display: none; }
+    .chip { flex: none; padding: 9px 18px; border-radius: 20px; background: var(--chip); font-size: 14px; color: #5f5248; }
+    .chip.on { background: var(--brown); color: #fff; }
+    .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+    .card { background: var(--card); border-radius: 18px; overflow: hidden; box-shadow: 0 4px 14px rgba(70, 45, 25, 0.06); text-align: left; transition: transform 0.15s; }
+    .card:hover { transform: translateY(-2px); }
+    .pic, .detail-pic, .thumb { background: var(--tile) center / cover no-repeat; }
+    .card .pic { height: 130px; }
+    .card .info { position: relative; padding: 12px 14px 14px; }
+    .card .name { font-weight: 600; font-size: 15px; }
+    .card .price { color: var(--muted); font-size: 13px; margin-top: 2px; }
+    .add { position: absolute; right: 12px; bottom: 14px; width: 28px; height: 28px; border-radius: 50%; background: var(--brown); color: #fff; font-size: 18px; line-height: 28px; text-align: center; }
+    .empty { text-align: center; color: var(--muted); padding: 60px 20px; line-height: 1.6; }
+    .empty .big { font-size: 44px; display: block; margin-bottom: 8px; }
+
+    .nav { display: flex; justify-content: space-around; padding: 10px 8px 26px; background: var(--card); border-top: 1px solid var(--line); }
+    .nav button { display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; color: #a59a90; position: relative; min-width: 64px; }
+    .nav button .ic { font-size: 22px; filter: grayscale(1); opacity: 0.6; }
+    .nav button.on { color: var(--ink); font-weight: 600; }
+    .nav button.on .ic { filter: none; opacity: 1; }
+    .badge { position: absolute; top: -4px; right: 12px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--brown); color: #fff; font-size: 11px; line-height: 18px; font-weight: 600; }
+
+    /* Detail */
+    .detail-pic { height: 260px; border-radius: 24px; box-shadow: 0 14px 30px rgba(60, 35, 15, 0.15); }
+    .detail-name { font-size: 26px; font-weight: 600; margin: 6px 0 4px; }
+    .detail-price { font-weight: 600; font-size: 17px; }
+    .detail-desc { color: var(--muted); font-size: 14px; line-height: 1.55; margin: 10px 0 0; }
+    .group { margin-top: 22px; }
+    .group h3 { font-size: 15px; font-weight: 600; margin: 0 0 10px; }
+    .options { display: grid; gap: 10px; }
+    .options.three { grid-template-columns: repeat(3, 1fr); }
+    .options.four { grid-template-columns: repeat(4, 1fr); }
+    .opt { padding: 11px 6px; border-radius: 22px; background: var(--card); box-shadow: inset 0 0 0 1px var(--line); font-size: 14px; text-align: center; line-height: 1.25; }
+    .opt small { display: block; font-size: 11px; color: var(--muted); }
+    .opt.on { background: var(--brown); color: #fff; box-shadow: none; }
+    .opt.on small { color: #d8c9bb; }
+    .heart.on { color: #c0392b; }
+
+    /* Cart */
+    .line { display: flex; gap: 14px; padding: 16px 0; border-bottom: 1px solid var(--line); }
+    .line .thumb { width: 72px; height: 72px; border-radius: 14px; flex: none; }
+    .line .mid { flex: 1; min-width: 0; }
+    .line .name { font-weight: 600; }
+    .line .meta { color: var(--muted); font-size: 12px; margin-top: 3px; }
+    .line .right { display: flex; flex-direction: column; align-items: flex-end; justify-content: space-between; }
+    .line .amt { font-weight: 600; }
+    .qty { display: flex; align-items: center; gap: 12px; font-size: 14px; }
+    .qty button { width: 26px; height: 26px; border-radius: 50%; box-shadow: inset 0 0 0 1px var(--line); font-size: 15px; }
+    .sum { margin-top: 20px; }
+    .sum .row { display: flex; justify-content: space-between; color: var(--muted); font-size: 14px; padding: 6px 0; }
+    .sum .total { color: var(--ink); font-size: 20px; font-weight: 700; padding-top: 16px; margin-top: 8px; border-top: 1px solid var(--line); }
+
+    /* Checkout */
+    .panel { background: var(--card); border-radius: 18px; padding: 18px; box-shadow: 0 4px 14px rgba(70, 45, 25, 0.05); margin-bottom: 16px; }
+    .panel h3 { margin: 0 0 12px; font-size: 15px; }
+    .momo { display: flex; gap: 8px; margin-bottom: 4px; }
+    .momo span { font-size: 12px; padding: 5px 10px; border-radius: 12px; font-weight: 600; }
+    .mtn { background: #ffcc00; color: #2a1f18; }
+    .airtel { background: #e40000; color: #fff; }
+    label { display: block; font-size: 13px; color: var(--muted); margin: 14px 0 6px; }
+    .field { width: 100%; height: 50px; padding: 0 16px; border-radius: 14px; border: 1px solid var(--line); background: var(--bg); }
+    .field:focus { outline: none; border-color: var(--brown); background: #fff; }
+    .account { display: none; align-items: center; gap: 12px; margin-top: 14px; padding: 12px 14px; border-radius: 14px; background: #eef6f0; }
+    .account.show { display: flex; }
+    .account .tick { width: 32px; height: 32px; border-radius: 50%; background: var(--ok); color: #fff; display: grid; place-items: center; font-weight: 700; }
+    .account small { display: block; color: var(--muted); font-size: 12px; }
+    .error { color: var(--bad); font-size: 13px; min-height: 18px; margin-top: 10px; }
+
+    /* Status */
+    #status .content { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 0 36px; }
+    .ring { width: 130px; height: 130px; border-radius: 50%; display: grid; place-items: center; font-size: 56px; background: var(--card); box-shadow: 0 10px 30px rgba(70, 45, 25, 0.1); position: relative; }
+    .ring.waiting::after { content: ""; position: absolute; inset: -8px; border-radius: 50%; border: 3px solid transparent; border-top-color: var(--brown); animation: spin 1s linear infinite; }
+    .ring.paid { background: #e3f1e7; }
+    .ring.failed { background: #f8e6df; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    #status h2 { font-size: 26px; margin: 30px 0 8px; }
+    #status p { color: var(--muted); line-height: 1.5; margin: 0; }
+    .receipt { width: 100%; margin-top: 26px; background: var(--card); border-radius: 18px; padding: 14px 18px; text-align: left; font-size: 14px; }
+    .receipt .row { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; }
+    .receipt .row span:first-child { color: var(--muted); }
+    .receipt .ref { font-family: ui-monospace, monospace; font-size: 11px; color: var(--muted); word-break: break-all; }
+    .powered { text-align: center; font-size: 12px; color: var(--muted); margin-top: 12px; }
+
+    /* Orders */
+    .order { display: flex; align-items: center; gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+    .order .dot { width: 10px; height: 10px; border-radius: 50%; flex: none; }
+    .order .mid { flex: 1; min-width: 0; }
+    .order .meta { color: var(--muted); font-size: 12px; margin-top: 2px; }
+  </style>
+</head>
+<body>
+  <div class="app">
+
+    <!-- 1. Welcome -->
+    <section id="welcome" class="screen active">
+      <div class="content">
+        <div class="eyebrow">Good coffee<br />better days</div>
+        <h2>Great coffee brings people together.</h2>
+        <p>Freshly brewed, thoughtfully crafted, and paid for with mobile money.</p>
+        <div class="hero"><img src="/assets/img/hero.jpg" alt="Iced coffee" /></div>
+      </div>
+      <div class="footer">
+        <button class="primary" data-go="menu">Get Started <span>→</span></button>
+        <div class="dots"><span></span><span></span><span></span></div>
+      </div>
+    </section>
+
+    <!-- 2. Menu -->
+    <section id="menu" class="screen">
+      <div class="topbar">
+        <div>
+          <p class="greet" id="greeting">Good morning,</p>
+          <p class="title">What would you<br />like today?</p>
+        </div>
+        <div class="avatar">👤</div>
+      </div>
+      <div class="chips" id="chips"></div>
+      <div class="scroll"><div class="grid" id="grid"></div></div>
+      <nav class="nav" data-nav></nav>
+    </section>
+
+    <!-- 3. Drink details -->
+    <section id="detail" class="screen">
+      <div class="topbar">
+        <button class="icon-btn" data-back>‹</button>
+        <button class="icon-btn heart" id="d-heart">♡</button>
+      </div>
+      <div class="scroll">
+        <div class="detail-pic" id="d-pic"></div>
+        <div class="detail-name" id="d-name"></div>
+        <div class="detail-price" id="d-price"></div>
+        <p class="detail-desc" id="d-desc"></p>
+        <div id="d-options"></div>
+      </div>
+      <div class="footer"><button class="primary" id="d-add"></button></div>
+    </section>
+
+    <!-- 4. Cart -->
+    <section id="cart" class="screen">
+      <div class="topbar">
+        <button class="icon-btn" data-go="menu">‹</button>
+        <h1>Your Cart</h1>
+        <span style="width:40px"></span>
+      </div>
+      <div class="scroll" id="cart-body"></div>
+      <div class="footer" id="cart-footer"><button class="primary" data-go="checkout">Checkout <span>→</span></button></div>
+      <nav class="nav" data-nav></nav>
+    </section>
+
+    <!-- 5. Checkout -->
+    <section id="checkout" class="screen">
+      <div class="topbar">
+        <button class="icon-btn" data-go="cart">‹</button>
+        <h1>Checkout</h1>
+        <span style="width:40px"></span>
+      </div>
+      <div class="scroll">
+        <div class="panel">
+          <h3>Pay with Mobile Money</h3>
+          <div class="momo"><span class="mtn">MTN MoMo</span><span class="airtel">Airtel Money</span></div>
+          <label for="c-name">Your name</label>
+          <input id="c-name" class="field" placeholder="Jane" autocomplete="name" />
+          <label for="c-phone">Mobile money number</label>
+          <input id="c-phone" class="field" placeholder="+256 700 000 000" inputmode="tel" autocomplete="tel" />
+          <div class="account" id="c-account">
+            <div class="tick">✓</div>
+            <div><small>Registered name</small><strong id="c-account-name"></strong></div>
+          </div>
+          <div class="error" id="c-error"></div>
+        </div>
+        <div class="panel sum" style="margin-top:0">
+          <div id="c-lines"></div>
+          <div class="row total"><span>Total</span><span id="c-total"></span></div>
+        </div>
+      </div>
+      <div class="footer">
+        <button class="primary" id="c-button" disabled>Continue</button>
+        <div class="powered">🔒 Secured by Nylon Pay</div>
+      </div>
+    </section>
+
+    <!-- 6. Waiting for the phone, then paid or failed -->
+    <section id="status" class="screen">
+      <div class="content">
+        <div class="ring waiting" id="s-ring">📱</div>
+        <h2 id="s-title">Check your phone</h2>
+        <p id="s-message">Enter your mobile money PIN to approve the payment.</p>
+        <div class="receipt">
+          <div class="row"><span>Order</span><span id="s-order"></span></div>
+          <div class="row"><span>Amount</span><strong id="s-amount"></strong></div>
+          <div class="ref" id="s-ref"></div>
+        </div>
+      </div>
+      <div class="footer"><button class="primary" id="s-button" data-go="menu" style="visibility:hidden">Back to menu</button></div>
+    </section>
+
+    <!-- Orders and favourites reuse the menu layout -->
+    <section id="orders" class="screen">
+      <div class="topbar"><h1>Your Orders</h1></div>
+      <div class="scroll" id="orders-body"></div>
+      <nav class="nav" data-nav></nav>
+    </section>
+    <section id="favorites" class="screen">
+      <div class="topbar"><h1>Favorites</h1></div>
+      <div class="scroll"><div class="grid" id="fav-grid"></div></div>
+      <nav class="nav" data-nav></nav>
+    </section>
+  </div>
+
+  <script>
+    // ---------- Talking to the Nile server ----------
+    // Every Nile action is called the same way: POST /api/services with the service, action and payload.
+    async function callAction(action, payload = {}) {
+      const response = await fetch("/api/services", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ intent: "execute", service: "payments", action, payload }),
+      });
+      const body = await response.json();
+      if (!body.status) throw new Error(body.message || "Something went wrong");
+      return body.data;
+    }
+
+    // ---------- State ----------
+    const $ = (id) => document.getElementById(id);
+    const ugx = (n) => `UGX ${n.toLocaleString("en-UG")}`;
+    const state = { menu: [], categories: [], sizes: {}, milks: [], sweetness: [], category: "All", cart: [], favorites: new Set(), orders: [], detail: null, verified: null };
+
+    const photo = (item) => `background-image:url('/assets/img/${item.id}.jpg')`;
+    const findItem = (id) => state.menu.find((m) => m.id === id);
+    const priceOf = (item, size) => (item.drink ? item.price + state.sizes[size].extra : item.price);
+    const cartCount = () => state.cart.reduce((n, l) => n + l.quantity, 0);
+    const cartTotal = () => state.cart.reduce((n, l) => n + priceOf(findItem(l.itemId), l.size) * l.quantity, 0);
+
+    // ---------- Navigation ----------
+    let current = "welcome";
+    const navStack = [];
+    function go(screen, { back = false } = {}) {
+      if (!back && current !== screen) navStack.push(current);
+      current = screen;
+      document.querySelectorAll(".screen").forEach((s) => s.classList.toggle("active", s.id === screen));
+      if (screen === "menu") renderMenu();
+      if (screen === "cart") renderCart();
+      if (screen === "checkout") renderCheckout();
+      if (screen === "orders") renderOrders();
+      if (screen === "favorites") renderFavorites();
+      renderNav();
+    }
+    document.addEventListener("click", (e) => {
+      const target = e.target.closest("[data-go]");
+      if (target) go(target.dataset.go);
+      if (e.target.closest("[data-back]")) go(navStack.pop() || "menu", { back: true });
+    });
+
+    const tabs = [
+      { id: "menu", label: "Menu", icon: "☕" },
+      { id: "orders", label: "Orders", icon: "🧾" },
+      { id: "favorites", label: "Favorites", icon: "🤍" },
+      { id: "cart", label: "Cart", icon: "🛍️" },
+    ];
+    function renderNav() {
+      const count = cartCount();
+      document.querySelectorAll("[data-nav]").forEach((nav) => {
+        nav.innerHTML = tabs.map((t) => `
+          <button data-go="${t.id}" class="${t.id === current ? "on" : ""}">
+            <span class="ic">${t.icon}</span>${t.label}
+            ${t.id === "cart" && count ? `<span class="badge">${count}</span>` : ""}
+          </button>`).join("");
+      });
+    }
+
+    // ---------- Menu ----------
+    function cardHtml(item) {
+      return `
+        <button class="card" data-item="${item.id}">
+          <div class="pic" style="${photo(item)}"></div>
+          <div class="info">
+            <div class="name">${item.name}</div>
+            <div class="price">${ugx(item.price)}</div>
+            <span class="add" data-quick="${item.id}">+</span>
+          </div>
+        </button>`;
+    }
+    function renderMenu() {
+      const hour = new Date().getHours();
+      $("greeting").textContent = hour < 12 ? "Good morning," : hour < 17 ? "Good afternoon," : "Good evening,";
+      $("chips").innerHTML = ["All", ...state.categories]
+        .map((c) => `<button class="chip ${c === state.category ? "on" : ""}" data-cat="${c}">${c}</button>`).join("");
+      const items = state.menu.filter((m) => state.category === "All" || m.category === state.category);
+      $("grid").innerHTML = items.map(cardHtml).join("");
+    }
+    $("chips").addEventListener("click", (e) => {
+      const chip = e.target.closest("[data-cat]");
+      if (chip) { state.category = chip.dataset.cat; renderMenu(); }
+    });
+    // Tapping a card opens details; tapping + adds a medium straight to the cart.
+    document.addEventListener("click", (e) => {
+      const quick = e.target.closest("[data-quick]");
+      if (quick) {
+        e.stopPropagation();
+        addToCart({ itemId: quick.dataset.quick, size: "medium", milk: undefined, sweetness: undefined, quantity: 1 });
+        quick.textContent = "✓";
+        setTimeout(() => (quick.textContent = "+"), 700);
+        return;
+      }
+      const card = e.target.closest("[data-item]");
+      if (card) openDetail(card.dataset.item);
+    });
+
+    // ---------- Drink details ----------
+    function openDetail(id) {
+      const item = findItem(id);
+      state.detail = { item, size: "medium", milk: item.drink ? "Whole" : undefined, sweetness: item.drink ? "Regular" : undefined };
+      $("d-pic").style.cssText = photo(item);
+      $("d-name").textContent = item.name;
+      $("d-desc").textContent = item.description;
+      renderDetail();
+      go("detail");
+    }
+    function optionGroup(title, key, values, cls, labelFn = (v) => v) {
+      return `<div class="group"><h3>${title}</h3><div class="options ${cls}">
+        ${values.map((v) => `<button class="opt ${state.detail[key] === v ? "on" : ""}" data-opt="${key}" data-val="${v}">${labelFn(v)}</button>`).join("")}
+      </div></div>`;
+    }
+    function renderDetail() {
+      const { item, size } = state.detail;
+      const price = priceOf(item, size);
+      $("d-price").textContent = ugx(price);
+      $("d-heart").textContent = state.favorites.has(item.id) ? "♥" : "♡";
+      $("d-heart").classList.toggle("on", state.favorites.has(item.id));
+      $("d-options").innerHTML = item.drink
+        ? optionGroup("Size", "size", Object.keys(state.sizes), "three", (s) => `${state.sizes[s].label}<small>${state.sizes[s].detail}</small>`) +
+          optionGroup("Milk", "milk", state.milks, "four") +
+          optionGroup("Sweetness", "sweetness", state.sweetness, "four")
+        : "";
+      $("d-add").innerHTML = `Add to Cart &nbsp;·&nbsp; ${ugx(price)}`;
+    }
+    $("d-options").addEventListener("click", (e) => {
+      const opt = e.target.closest("[data-opt]");
+      if (opt) { state.detail[opt.dataset.opt] = opt.dataset.val; renderDetail(); }
+    });
+    $("d-heart").addEventListener("click", () => {
+      const id = state.detail.item.id;
+      state.favorites.has(id) ? state.favorites.delete(id) : state.favorites.add(id);
+      renderDetail();
+    });
+    $("d-add").addEventListener("click", () => {
+      const { item, size, milk, sweetness } = state.detail;
+      addToCart({ itemId: item.id, size, milk, sweetness, quantity: 1 });
+      go("cart");
+    });
+
+    // ---------- Cart ----------
+    const sameLine = (a, b) => a.itemId === b.itemId && a.size === b.size && a.milk === b.milk && a.sweetness === b.sweetness;
+    function addToCart(line) {
+      const existing = state.cart.find((l) => sameLine(l, line));
+      existing ? (existing.quantity = Math.min(10, existing.quantity + 1)) : state.cart.push(line);
+      renderNav();
+    }
+    function lineMeta(l) {
+      const item = findItem(l.itemId);
+      if (!item.drink) return "";
+      return [`${state.sizes[l.size].label} (${state.sizes[l.size].detail})`, l.milk && `${l.milk} milk`, l.sweetness && `${l.sweetness} sweetness`].filter(Boolean).join(" · ");
+    }
+    function renderCart() {
+      if (!state.cart.length) {
+        $("cart-body").innerHTML = `<div class="empty"><span class="big">🛍️</span>Your cart is empty.<br />Add something tasty from the menu.</div>`;
+        $("cart-footer").style.display = "none";
+        return;
+      }
+      $("cart-footer").style.display = "";
+      const lines = state.cart.map((l, i) => {
+        const item = findItem(l.itemId);
+        return `
+          <div class="line">
+            <div class="thumb" style="${photo(item)}"></div>
+            <div class="mid"><div class="name">${item.name}</div><div class="meta">${lineMeta(l)}</div></div>
+            <div class="right">
+              <div class="amt">${ugx(priceOf(item, l.size) * l.quantity)}</div>
+              <div class="qty"><button data-dec="${i}">−</button>${l.quantity}<button data-inc="${i}">+</button></div>
+            </div>
+          </div>`;
+      }).join("");
+      $("cart-body").innerHTML = `${lines}
+        <div class="sum">
+          <div class="row"><span>Subtotal</span><span>${ugx(cartTotal())}</span></div>
+          <div class="row"><span>Service fee</span><span>Free</span></div>
+          <div class="row total"><span>Total</span><span>${ugx(cartTotal())}</span></div>
+        </div>`;
+    }
+    $("cart-body").addEventListener("click", (e) => {
+      const inc = e.target.closest("[data-inc]");
+      const dec = e.target.closest("[data-dec]");
+      if (inc) { const l = state.cart[inc.dataset.inc]; l.quantity = Math.min(10, l.quantity + 1); }
+      if (dec) { const i = Number(dec.dataset.dec); state.cart[i].quantity--; if (!state.cart[i].quantity) state.cart.splice(i, 1); }
+      if (inc || dec) { renderCart(); renderNav(); }
+    });
+
+    // ---------- Checkout: check the number with Nylon Pay, then pay ----------
+    const phoneValue = () => $("c-phone").value.replace(/\s+/g, "");
+    function renderCheckout() {
+      $("c-lines").innerHTML = state.cart.map((l) => {
+        const item = findItem(l.itemId);
+        return `<div class="row"><span>${l.quantity}× ${item.name}</span><span>${ugx(priceOf(item, l.size) * l.quantity)}</span></div>`;
+      }).join("");
+      $("c-total").textContent = ugx(cartTotal());
+      $("c-error").textContent = "";
+      updateCheckoutButton();
+    }
+    function updateCheckoutButton() {
+      const ready = state.cart.length && $("c-name").value.trim() && phoneValue().length >= 9;
+      $("c-button").disabled = !ready;
+      $("c-button").innerHTML = state.verified === phoneValue() ? `Pay ${ugx(cartTotal())}` : "Continue";
+    }
+    for (const id of ["c-name", "c-phone"]) {
+      $(id).addEventListener("input", () => {
+        if (state.verified !== phoneValue()) { state.verified = null; $("c-account").classList.remove("show"); }
+        updateCheckoutButton();
+      });
+    }
+    $("c-button").addEventListener("click", async () => {
+      $("c-error").textContent = "";
+      $("c-button").disabled = true;
+      try {
+        if (state.verified !== phoneValue()) {
+          // Step 1: show the name registered on the mobile money number (Nylon Pay verifyPhone).
+          $("c-button").textContent = "Checking number…";
+          const check = await callAction("verify-phone", { phoneNumber: phoneValue() });
+          $("c-account-name").textContent = check.verified ? check.customerName : "Name not found";
+          $("c-account").classList.add("show");
+          state.verified = phoneValue();
+        } else {
+          // Step 2: start the payment (Nylon Pay collectPayment) and wait for the customer's PIN.
+          $("c-button").textContent = "Starting payment…";
+          const order = await callAction("pay", {
+            cart: state.cart.map(({ itemId, quantity, size, milk, sweetness }) => ({ itemId, quantity, size, milk, sweetness })),
+            customerName: $("c-name").value.trim(),
+            phoneNumber: phoneValue(),
+          });
+          showWaiting(order);
+        }
+      } catch (error) {
+        $("c-error").textContent = error.message;
+      } finally {
+        updateCheckoutButton();
+      }
+    });
+
+    // ---------- Status: ask the server every 2 seconds until the order is paid or failed ----------
+    function showWaiting(order) {
+      const record = { ...order, state: "waiting", time: new Date() };
+      state.orders.unshift(record);
+      $("s-ring").className = "ring waiting";
+      $("s-ring").textContent = "📱";
+      $("s-title").textContent = "Check your phone";
+      $("s-message").textContent = "Enter your mobile money PIN to approve the payment.";
+      $("s-order").textContent = order.summary;
+      $("s-amount").textContent = ugx(order.amount);
+      $("s-ref").textContent = `Ref ${order.reference}`;
+      $("s-button").style.visibility = "hidden";
+      go("status");
+
+      const timer = setInterval(async () => {
+        try {
+          const { order: latest } = await callAction("status", { reference: order.reference });
+          if (latest.state === "waiting") return;
+          clearInterval(timer);
+          record.state = latest.state;
+          const paid = latest.state === "paid";
+          $("s-ring").className = `ring ${latest.state}`;
+          $("s-ring").textContent = paid ? "✅" : "✕";
+          $("s-title").textContent = paid ? "Payment received!" : "Payment didn't go through";
+          $("s-message").textContent = latest.message;
+          $("s-button").textContent = paid ? "Back to menu" : "Try again";
+          $("s-button").dataset.go = paid ? "menu" : "checkout";
+          $("s-button").style.visibility = "visible";
+          if (paid) { state.cart = []; state.verified = null; $("c-account").classList.remove("show"); }
+        } catch (error) {
+          clearInterval(timer);
+          $("s-title").textContent = "Something went wrong";
+          $("s-message").textContent = error.message;
+          $("s-button").style.visibility = "visible";
+        }
+      }, 2000);
+    }
+
+    // ---------- Orders and favourites ----------
+    function renderOrders() {
+      const colors = { waiting: "#d4a017", paid: "var(--ok)", failed: "var(--bad)" };
+      const labels = { waiting: "Waiting for payment", paid: "Paid", failed: "Failed" };
+      $("orders-body").innerHTML = state.orders.length
+        ? state.orders.map((o) => `
+            <div class="order">
+              <span class="dot" style="background:${colors[o.state]}"></span>
+              <div class="mid"><strong>${o.summary}</strong><div class="meta">${labels[o.state]} · ${o.time.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}</div></div>
+              <strong>${ugx(o.amount)}</strong>
+            </div>`).join("")
+        : `<div class="empty"><span class="big">🧾</span>No orders yet.</div>`;
+    }
+    function renderFavorites() {
+      const items = state.menu.filter((m) => state.favorites.has(m.id));
+      $("fav-grid").innerHTML = items.length
+        ? items.map(cardHtml).join("")
+        : `<div class="empty" style="grid-column:1/-1"><span class="big">🤍</span>Tap the heart on a drink to save it here.</div>`;
+    }
+
+    // ---------- Start ----------
+    callAction("menu").then((data) => Object.assign(state, data)).catch((error) => alert(error.message));
+  </script>
+</body>
+</html>
